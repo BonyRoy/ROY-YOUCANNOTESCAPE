@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>You Cannot Escape!!</title>
+  </head>
+  <body>
+    <h1>You Cannot Escape!!</h1>
+    <div id="menu">
+      <svg id="wave" role="img"></svg>
+      <button disabled>Loading forest…</button>
+    </div>
+    <aside id="stats" hidden>
+      <button aria-expanded="false" aria-controls="records">Stats · T</button>
+      <div id="records" hidden>
+        <div>Highest wave cleared <strong id="best"></strong></div>
+        <div>Lifetime kills <strong id="lifetime"></strong></div>
+      </div>
+    </aside>
+    <section id="briefing" hidden role="dialog" aria-modal="true" aria-labelledby="brief-title">
+      <article>
+        <h2 id="brief-title">They heard you.</h2>
+        <p>The first shot echoes through the pines. Somewhere beyond the house, twenty sets of footsteps stop. Then they all turn toward you.</p>
+        <p>Survive <strong>10 waves</strong> of zombies. Every wave brings you back to the clearing. The fog gets thicker, the forest gets darker, and by the last wave, <strong>1,000</strong> are coming for you.</p>
+        <dl>
+          <dt>At the start</dt>
+          <dd>Move with <kbd>WASD</kbd>, aim with the mouse, fire with <kbd>F</kbd> and reload with <kbd>R</kbd>. Hold <kbd>Shift</kbd> to sprint and press <kbd>Space</kbd> to jump.</dd>
+          <dt>Wave 2</dt>
+          <dd>Find the KRISS Vector in the house and press <kbd>E</kbd> to take it. This is your only chance. Hold <kbd>F</kbd> for automatic fire.</dd>
+          <dt>Wave 4 onward</dt>
+          <dd>Follow the arrow to each checkpoint. Stay close for <strong>5 seconds</strong>. Fire or step away and the timer resets. Activate every checkpoint and kill every zombie to advance.</dd>
+        </dl>
+        <p>Green kits restore 10 HP. The gold kit in the house restores full health. If you die, you start over at Wave 1.</p>
+        <footer>Can you survive all ten waves?</footer>
+        <p class="warning"><strong>16+ Content Warning</strong> Recommended for ages 16 and up. This game contains zombie attacks, gun violence, blood, flashing lights, and sudden loud sounds that some players may find disturbing.</p>
+        <button type="button">START</button>
+      </article>
+    </section>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

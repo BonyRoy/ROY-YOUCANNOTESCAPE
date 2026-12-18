@@ -1,0 +1,122 @@
+body { margin:0; background:#19221e; overflow:hidden }
+#menu {
+  position:fixed; bottom:max(9%,88px); left:0; width:100%; z-index:2;
+  display:flex; flex-direction:column; align-items:center; gap:12px
+}
+#menu:has(button[hidden]), #wave:empty { display:none }
+#wave {
+  width:min(370px,78vw,75vh); fill:#ff3026; transform:rotate(-4deg);
+  filter:drop-shadow(0 3px 0 #680600) drop-shadow(0 4px 6px #000c)
+}
+button {
+  background:#101812df; color:#fff9e9; border:1px solid #fff5;
+  border-radius:32px; padding:15px 25px; font:500 15px system-ui;
+  width:max-content; max-width:95%; cursor:pointer
+}
+button:hover { background:#26382a }
+#score { position:fixed; top:24px; right:28px; color:white; font:600 16px system-ui; text-shadow:0 1px 4px black }
+#menu:has(button[hidden]) ~ #score::before { content:''; position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); width:5px; height:5px; border-radius:50%; background:white; box-shadow:0 0 3px #000 }
+#health { position:fixed; bottom:26px; left:26px; color:white; font:600 16px system-ui; text-shadow:0 1px 4px black; width: min(200px,40vw); padding:10px 14px 15px; background:#101812b0; border-radius:9px }
+#health::after { content:''; display:block; height:6px; border-radius:4px; margin-top:9px; background:linear-gradient(to right,#ff6959 var(--hp),#ffffff38 var(--hp)) }
+#damage {
+  position:fixed; inset:0; pointer-events:none;
+  background:radial-gradient(ellipse at center,rgba(185,0,0,.14),rgba(159,0,0,.33) 55%,rgba(118,0,0,.92));
+}
+button, #health, #score { z-index:1 }
+#stats { position:fixed; top:14px; right:18px; z-index:4; color:#fff9e9; font:500 15px system-ui }
+#stats button { float:right; padding:9px 16px; max-width:none }
+#records { position:absolute; right:0; top:50px; width: min(245px,78vw); padding:12px 18px; background:#101812f5; border:1px solid #fff3; border-radius:16px }
+#records div { display:flex; justify-content:space-between; align-items:center; padding:8px 0 }
+#records strong { color:#ff6558; font-size:21px }
+#score { right:130px }
+@media(max-width:430px){ #score { right:18px; top:64px } }
+h1 {
+  position:fixed; top:14px; left:16px; z-index:1; margin:0;
+  width:min(390px, calc(100vw - 345px)); pointer-events:none;
+  transform:rotate(-2deg); filter:drop-shadow(0 3px 3px #000c)
+}
+h1 svg { display:block; width:100%; fill:#ff3026 }
+@media(max-width:620px){
+  #score { right:18px; top:64px }
+  h1 { width:min(350px,calc(100vw - 150px)) }
+}
+#intro {
+  position:fixed; inset:0; z-index:10; display:grid; place-items:center;
+  overflow:hidden; cursor:none;
+  background:radial-gradient(ellipse at center,#260907 0%,#0c0808 43%,#020303 80%);
+  will-change:transform,opacity;
+}
+#intro .intro-title {
+  position:relative; width:min(80vw,1100px,160vh);
+  will-change:transform;
+}
+#intro .intro-letter {
+  position:absolute; top:0; height:100%;
+  fill:#ff3026; overflow:visible;
+  will-change:transform,opacity;
+}
+#ammo,#heal,#hit { position:fixed; z-index:1; pointer-events:none; font:700 16px system-ui; text-shadow:0 1px 4px black }
+#ammo { bottom:26px; right:26px; padding:14px; background:#101812c9; border-radius:9px }
+#heal { left:40px; bottom:94px; color:#78ff9b; opacity:0; font-size:24px }
+#hit { top:50%; left:50%; transform:translate(-50%,-50%); opacity:0; color:#ff4740; font-size:38px }
+@media(max-width:480px){#ammo {right:8px;font-size:13px} #health {left:8px;width:30vw}}
+#weaponHint { position:fixed; top:16%; left:50%; transform:translateX(-50%); background:#100e09ce; color:#ffbf77; padding:9px 16px; border-radius:20px; font:600 14px system-ui; pointer-events:none }
+#terminals {
+  position:fixed; z-index:1; top:23%; left:50%; transform:translateX(-50%);
+  padding:11px 16px; background:#0b1416e3; color:white; border-radius:10px;
+  font:500 14px system-ui; font-variant-numeric:tabular-nums; pointer-events:none
+}
+#terminals div {display:flex; gap:20px; align-items:center; white-space:nowrap}
+#terminals span {color:#ffca74}
+#terminals progress {width:100%; height:10px; accent-color:#59efaf; margin-top:8px}
+#menu:has(button:not([hidden])) ~ #terminals {display:none}
+
+#briefing {
+  position:fixed; inset:0; z-index:9; overflow:auto;
+  background:radial-gradient(ellipse at 50% 0%,#41151077,transparent 65%),
+    linear-gradient(#070909f7,#090c0dea 60%,#080808fc);
+  color:#ded9cd; font:clamp(15px,1.85vh,18px)/1.55 system-ui;
+}
+#briefing:not([hidden]) { display:flex }
+#briefing article { margin:auto; width:min(660px,87%); padding:32px 0 }
+#briefing dt {
+  font:bold 13px/1.5 system-ui; color:#ff7864;
+  text-transform:uppercase; letter-spacing:.12em;
+}
+#briefing h2 {
+  font:900 clamp(38px,7vh,76px)/1 system-ui;
+  text-transform:uppercase; letter-spacing:-.045em; color:#fff7ce; margin:12px 0 18px;
+}
+#briefing p { margin:12px 0 }
+#briefing strong { color:#fff6e6 }
+#briefing dl { border-block:1px solid #ffffff25; display:grid; grid-template-columns:145px 1fr; gap:16px; padding:20px 0 }
+#briefing dd { margin:0 }
+#briefing kbd { border:1px solid #ffffff59; border-radius:4px; padding:1px 6px; font:bold .87em system-ui }
+#briefing footer { font:italic bold clamp(21px,3.1vh,32px)/1.25 system-ui; margin:22px 0; color:#fff3de }
+#briefing button { background:#ac281d; border-color:#ec5945; font-weight:800; min-width:140px; border-radius:6px }
+#briefing button:hover { background:#ce3427 }
+#briefing button:focus-visible { outline:2px solid #ffe5cd; outline-offset:4px }
+@media(max-width:580px){
+  #briefing dl { display:block }
+  #briefing dd+dt { margin-top:14px }
+  #briefing dt { margin-bottom:5px }
+}
+#briefing .warning {
+  margin: 0 0 20px; padding: 10px 14px; border-left: 3px solid #e45440;
+  background: #ac281d22; font-size: .9em; line-height: 1.5;
+}
+#briefing .warning strong { display: block; color: #ff8978; margin-bottom: 3px }
+body.cinematic > :not(canvas):not(#ending) { display:none!important }
+#ending {
+  position:fixed; inset:0; display:grid; place-items:center; overflow:auto;
+  text-align:center; color:#fff7ce; font:600 18px system-ui;
+  box-shadow:inset 0 0 14vmin #0009;
+}
+#ending p {width:min(90vw,1250px); margin:0; fill:#ff3026; transform:rotate(-3deg)}
+#ending section {padding:36px 0}
+#ending .logo {width:min(85vw,830px); fill:#ff3026; transform:rotate(-3deg)}
+#ending h2 {font-size:clamp(16px,2vw,25px); letter-spacing:.1em; text-transform:uppercase}
+#ending dl {display:grid; grid-template-columns:1fr 1fr; gap:24px; margin:36px auto; max-width:520px}
+#ending dt {color:#bfb5a7; font-size:14px}
+#ending dd {margin:4px; font-size:30px}
+#ending button {background:#9d2118}
