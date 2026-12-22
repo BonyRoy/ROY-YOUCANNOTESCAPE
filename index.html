@@ -2,13 +2,40 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, viewport-fit=cover, initial-scale=1.0, maximum-scale=1, user-scalable=no" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png">
+    <link rel="manifest" href="/game.webmanifest">
     <title>You Cannot Escape!!</title>
   </head>
   <body>
+    <dialog id="rotatePhone" aria-labelledby="rotateTitle">
+      <svg viewBox="0 0 120 120" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <g stroke="#ff634b" stroke-width="3">
+          <path d="M19 39A46 46 0 0 1 84 21l-3-11m3 11-12 3"/>
+          <path d="M101 81A46 46 0 0 1 36 99l3 11m-3-11 12-3"/>
+        </g>
+        <g class="handset" stroke="#fff1db" stroke-width="3">
+          <rect x="26" y="41" width="68" height="38" rx="7" fill="#201211"/>
+          <path d="M33 56v8"/>
+          <path d="M49 74h22" stroke-width="2"/>
+        </g>
+      </svg>
+      <h2 id="rotateTitle">Rotate your phone</h2>
+      <p>Play in landscape mode</p>
+      <small>Still here? Turn off rotation lock.</small>
+    </dialog>
     <h1>You Cannot Escape!!</h1>
     <div id="menu">
       <svg id="wave" role="img"></svg>
+      <label id="aimSetting" hidden>
+        <span>Auto-fire on aim<small>Fire when an enemy is in your crosshairs.</small></span>
+        <input type="checkbox" role="switch" aria-label="Auto-fire on aim">
+      </label>
       <button disabled>Loading forest…</button>
     </div>
     <aside id="stats" hidden>
@@ -20,21 +47,35 @@
     </aside>
     <section id="briefing" hidden role="dialog" aria-modal="true" aria-labelledby="brief-title">
       <article>
+        <img class="game-logo" src="/game-logo.png" width="2172" height="724" alt="You Cannot Escape!!">
         <h2 id="brief-title">They heard you.</h2>
         <p>The first shot echoes through the pines. Somewhere beyond the house, twenty sets of footsteps stop. Then they all turn toward you.</p>
-        <p>Survive <strong>10 waves</strong> of zombies. Every wave brings you back to the clearing. The fog gets thicker, the forest gets darker, and by the last wave, <strong>1,000</strong> are coming for you.</p>
+        <p>Survive <strong>5 waves</strong> of zombies. Every wave brings you back to the clearing. The fog gets thicker, the forest gets darker, and the final wave brings two Mutants and their horde.</p>
         <dl>
           <dt>At the start</dt>
-          <dd>Move with <kbd>WASD</kbd>, aim with the mouse, fire with <kbd>F</kbd> and reload with <kbd>R</kbd>. Hold <kbd>Shift</kbd> to sprint and press <kbd>Space</kbd> to jump.</dd>
+          <dd class="touch-help">Drag the left stick to move and push to the edge to sprint. Swipe to aim, or drag on Fire while shooting. Tap Fire to shoot, Reload to refill, and Switch to cycle through collected weapons. Tap Ⅱ to pause.</dd>
+          <dd class="desktop-help">Move with <kbd>WASD</kbd>, aim with the mouse, fire with <kbd>F</kbd> and reload with <kbd>R</kbd>. Hold <kbd>Shift</kbd> to sprint and press <kbd>Space</kbd> to jump.</dd>
           <dt>Wave 2</dt>
-          <dd>Find the KRISS Vector in the house and press <kbd>E</kbd> to take it. This is your only chance. Hold <kbd>F</kbd> for automatic fire.</dd>
-          <dt>Wave 4 onward</dt>
+          <dd>Find the KRISS Vector in the house and press <kbd class="use-key">E</kbd> to take it. This is your only chance. Hold <kbd>F</kbd> for automatic fire.</dd>
+          <dt>Wave 3</dt>
+          <dd>Follow the arrow to collect 3 fuel cans with <strong class="use-key">E</strong>. Then hold <strong class="use-key">E</strong> beside the generator for 5 seconds. Restart it and kill all 80 zombies to advance.</dd>
+          <dt>Wave 4</dt>
           <dd>Follow the arrow to each checkpoint. Stay close for <strong>5 seconds</strong>. Fire or step away and the timer resets. Activate every checkpoint and kill every zombie to advance.</dd>
+          <dt>Wave 5 · Finale</dt>
+          <dd>Press <strong class="use-key">E</strong> inside the house to take the shotgun. Select it with 3 and reload with R after five shots. After 100 kills, stay within 30 m to damage each of the two Mutants. Their 20 guards keep returning until the last Mutant dies. Defeat both to bring in the rescue helicopter.</dd>
         </dl>
         <p>Green kits restore 10 HP. The gold kit in the house restores full health. If you die, you start over at Wave 1.</p>
-        <footer>Can you survive all ten waves?</footer>
+        <footer>Can you survive all five waves?</footer>
         <p class="warning"><strong>16+ Content Warning</strong> Recommended for ages 16 and up. This game contains zombie attacks, gun violence, blood, flashing lights, and sudden loud sounds that some players may find disturbing.</p>
+        <div class="launch">
         <button type="button">START</button>
+        <div id="loadMeter" hidden>
+          <div><label for="loadProgress">Preparing forest</label><output>0%</output></div>
+          <progress id="loadProgress" max="100" value="0"></progress>
+          <div class="transfer"><span>0 MB</span><span>0 MB/s</span></div>
+          <small role="status"><i aria-hidden="true"></i><span></span></small>
+        </div>
+        </div>
       </article>
     </section>
     <script type="module" src="/src/main.js"></script>

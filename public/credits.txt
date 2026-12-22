@@ -23,3 +23,23 @@ Helicopter Low-Poly by Srijan Basu
 https://sketchfab.com/3d-models/helicopter-low-poly-f92215936dcf4618a9d5d5ce86b7e2f4
 CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
 Scaled and animated with a searchlight for the final flyover.
+
+Low poly generator by creosine
+https://sketchfab.com/3d-models/low-poly-generator-146a0eac61174258a5e4409ad6533b6e
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Scaled and placed as the Wave 3 generator.
+
+Low Poly Jerry Can - Fuel Can by prorookie123
+https://sketchfab.com/3d-models/low-poly-jerry-can-fuel-can-cc3fa5c4c9f44abc9e9abf2f3cf27d29
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Scaled and placed as three collectible fuel cans in Wave 3.
+
+Animated Shotgun by JUST
+https://sketchfab.com/3d-models/animated-shotgun-e048ba220f9e49c29a3e808cddc22a0a
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Adjusted skin scale and animation timing, extracted pickup mesh.
+
+fat zombie idle (animated) by vicente betoret ferrero
+https://sketchfab.com/3d-models/fat-zombie-idle-animated-ab45b1f5bf0947fa8a3f2d349f47e0ba
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Scaled and animated for the Wave 5 boss.

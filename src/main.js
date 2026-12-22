@@ -1,3 +1,6 @@
+import './pageInput.js'
+import {mobile,touchControls} from './touch.js'
+import {downloadAssets} from './download.js'
 import helicopterURL from '../3d modals/helicopter_low-poly.glb?url'
 import {ending} from './ending.js'
 import {placeHouse,onFoundation} from './house.js'
@@ -5,7 +8,7 @@ import houseURL from '../3d modals/low-poly_furnished_abandoned_house.glb?url'
 import {audioOn,audioOff} from './sound.js'
 import {playIntro} from './intro.js'
 import {showWave} from './wave.js'
-import {combat,fetchActors,parseActors} from './combat.js'
+import {combat,actorURLs,parseActors} from './combat.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import {loadTree} from './collision.js'
@@ -20,13 +23,22 @@ camera.rotation.order = 'YXZ'
 const renderer = new T.WebGLRenderer({antialias:true})
 document.body.append(renderer.domElement)
 function resize(){
-  camera.aspect = innerWidth / innerHeight
+  const viewport=mobile && window.visualViewport
+  const width=Math.round(viewport?.width || innerWidth)
+  const height=Math.round(viewport?.height || innerHeight)
+  if(!width || !height)return
+  document.documentElement.style.setProperty('--play-height',height+'px')
+  camera.aspect=width/height
   camera.updateProjectionMatrix()
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
-  renderer.setSize(innerWidth, innerHeight)
+  renderer.setSize(width,height)
 }
 resize()
 window.addEventListener('resize',resize)
+if(mobile){
+  window.visualViewport?.addEventListener('resize',resize)
+  window.addEventListener('orientationchange',()=>requestAnimationFrame(resize))
+}
 scene.fog = new T.FogExp2(0xffddbb,.0055)
 const ambient=new T.HemisphereLight(0xfff4e6,0xbcb3a1,2)
 scene.add(ambient)
@@ -98,12 +110,60 @@ function mountains(rock){
 }
 
 const button=document.querySelector('#menu button')
+const aimSetting=document.querySelector('#aimSetting')
+const aimSwitch=aimSetting.querySelector('input')
 const keys=new Set()
 const canvas=renderer.domElement
-const active=()=>document.pointerLockElement===canvas
-let finale=null
+let touch=null,touchPlaying=false
+const active=()=>mobile?touchPlaying:document.pointerLockElement===canvas
+function stopPlay(){
+  if(!mobile){document.exitPointerLock();return}
+  touchPlaying=false
+  touch.show(false)
+  keys.clear()
+  if(finale)return
+  audioOff()
+  if(dead || cleared)return
+  aimSetting.hidden=false
+  button.textContent='Tap to resume'
+  button.hidden=false
+}
+if(mobile){
+  document.body.classList.add('touch-mode')
+  document.querySelectorAll('.use-key').forEach(el=>el.textContent='EQUIP')
+  document.querySelectorAll('#briefing kbd').forEach(el=>{
+    if(el.textContent==='F')el.textContent='Fire'
+  })
+  const finaleHelp=document.querySelector('#briefing dd:last-child')
+  finaleHelp.textContent=finaleHelp.textContent.replace('Select it with 3 and reload with R','Tap Switch to change weapons and Reload')
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden && touchPlaying)stopPlay()
+  })
+}
+let finale=null, showingCutscene=false
 let dead=false, cleared=false
+const phone=mobile && (/iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent) ||
+  (!/iPad|Macintosh/i.test(navigator.userAgent) && Math.min(screen.width,screen.height)<600))
+const portrait=matchMedia('(orientation: portrait)')
+const rotatePhone=document.querySelector('#rotatePhone')
+function checkOrientation(){
+  if(phone && portrait.matches){
+    if(touchPlaying)stopPlay()
+    if(finale)audioOff()
+    if(!rotatePhone.open)rotatePhone.showModal()
+  }else if(rotatePhone.open){
+    rotatePhone.close()
+    resize()
+    if(finale)audioOn()
+  }
+}
+if(phone){
+  rotatePhone.oncancel=e=>e.preventDefault()
+  portrait.addEventListener('change',checkOrientation)
+  checkOrientation()
+}
 document.onpointerlockchange=()=>{
+  if(mobile)return
   keys.clear()
   if(finale)return
   button.hidden=active()
@@ -111,13 +171,14 @@ document.onpointerlockchange=()=>{
   if((dead || cleared) && !active()) return
   button.textContent='Paused · Press Space or click to resume'
 }
-window.onblur=()=>keys.clear()
+window.onblur=()=>{keys.clear();if(touchPlaying)stopPlay()}
 document.onkeydown=e=>{if(active()) keys.add(e.code)}
 document.onkeyup=e=>keys.delete(e.code)
-document.onmousemove=e=>{
-  if(finale || !active()) return
-  camera.rotation.y-=e.movementX*.002
-  camera.rotation.x=T.MathUtils.clamp(camera.rotation.x-e.movementY*.002,-1.54,1.54)
+document.onmousemove=e=>{if(!mobile)look(e.movementX*.002,e.movementY*.002)}
+function look(dx,dy){
+  if(finale || showingCutscene || !active()) return
+  camera.rotation.y-=dx
+  camera.rotation.x=T.MathUtils.clamp(camera.rotation.x-dy,-1.54,1.54)
 }
 
 const body=new Capsule(), step=new T.Vector3()
@@ -125,8 +186,9 @@ let grounded=true, velocity=0
 const eye=1.62, radius=.29
 function move(dt,speed){
   step.set(keys.has('KeyD')-keys.has('KeyA'),0,keys.has('KeyS')-keys.has('KeyW'))
+  if(touch && !step.lengthSq())step.set(touch.axis.x,0,touch.axis.z)
   if(!step.lengthSq() && grounded) return
-  step.normalize().applyAxisAngle(T.Object3D.DEFAULT_UP,camera.rotation.y)
+  step.clampLength(0,1).applyAxisAngle(T.Object3D.DEFAULT_UP,camera.rotation.y)
   step.multiplyScalar(dt*speed)
   const p=camera.position
   const next=p.clone().add(step)
@@ -152,27 +214,38 @@ function move(dt,speed){
 }
 
 async function start(){
-  const fetchBuf=url=>fetch(url).then(response=>{
-    if(!response.ok) throw new Error('Asset unavailable')
-    return response.arrayBuffer()
-  })
-  // Download raw bytes in the background while the intro plays, then parse after it settles.
-  const [,forestBuf,collisionBuf,actorBufs,houseBuf,heliBuf]=await Promise.all([
-    intro.settled,
-    fetchBuf(forestURL),
-    fetchBuf(collisionURL),
-    fetchActors(),
-    fetchBuf(houseURL),
-    fetchBuf(helicopterURL)
+  // Show only the groups still outstanding as parallel requests finish.
+  function trackStage(start,verb){
+    const pending=new Set(['forest','collision map','weapons and creatures','house','helicopter'])
+    function report(){
+      const detail=pending.size?verb+' '+[...pending].join(', '):start?'Placing trees and building the house':'Setting up 3D models'
+      intro?.progress(start+(5-pending.size)*8,detail)
+    }
+    report()
+    return (name,promise)=>promise.then(value=>{
+      pending.delete(name)
+      report()
+      return value
+    })
+  }
+  const paint=()=>intro?new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))):Promise.resolve()
+  const [,buffers]=await Promise.all([
+    intro?.settled,
+    downloadAssets([forestURL,collisionURL,houseURL,helicopterURL,...actorURLs],intro?.transfer,
+      Number(document.querySelector('meta[name="game-asset-bytes"]')?.content))
   ])
+  const [forestBuf,collisionBuf,houseBuf,heliBuf,...actorBufs]=buffers
+  const prepare=trackStage(40,'Preparing')
+  await paint()
   const loader=new GLTFLoader()
   const [{scene:forest},world,actors,{scene:house},{scene:helicopter}]=await Promise.all([
-    loader.parseAsync(forestBuf,''),
-    Promise.resolve(loadTree(collisionBuf)),
-    parseActors(actorBufs),
-    loader.parseAsync(houseBuf,''),
-    loader.parseAsync(heliBuf,'')
+    prepare('forest',loader.parseAsync(forestBuf,'')),
+    prepare('collision map',Promise.resolve(loadTree(collisionBuf))),
+    prepare('weapons and creatures',parseActors(actorBufs)),
+    prepare('house',loader.parseAsync(houseBuf,'')),
+    prepare('helicopter',loader.parseAsync(heliBuf,''))
   ])
+  await paint()
   collisionWorld=world
   forest.updateMatrixWorld(true)
   let rock
@@ -187,14 +260,27 @@ async function start(){
   scene.add(forest)
   placeHouse(scene,forest,world,house)
   camera.position.set(0,height(0,0)+eye,0)
-  const game=await combat(scene,camera,world,height,renderer,actors)
+  intro?.progress(85,'Setting up weapons, enemies and supplies')
+  await paint()
+  const game=await combat(scene,camera,world,height,renderer,actors,limit,directWave)
+  if(phone){
+    const messages=document.createElement('div')
+    messages.id='phoneMessages'
+    messages.append(...document.querySelectorAll('#mutant,#terminals,#weaponHint'))
+    document.body.append(messages)
+    document.body.classList.add('phone-hud')
+  }
   atmosphere(game.wave)
+  intro?.progress(90,'Compiling shaders for the forest and weapons')
+  await paint()
   await Promise.all([renderer.compileAsync(scene,camera),game.compile()])
+  intro?.progress(97,'Rendering the first frame')
+  await paint()
   renderer.render(scene,camera)
   game.draw()
   await new Promise(requestAnimationFrame)
   button.hidden=true
-  await intro.reveal()
+  await intro?.reveal()
 
   const stats=document.querySelector('#stats')
   const toggle=stats.querySelector('button')
@@ -207,7 +293,7 @@ async function start(){
     document.querySelector('#lifetime').textContent=game.records.lifetime.toLocaleString()
   }
   toggle.onclick=()=>{
-    if(active()) document.exitPointerLock()
+    if(active()) stopPlay()
     displayStats(records.hidden)
     toggle.blur()
   }
@@ -215,8 +301,9 @@ async function start(){
     cleared=true
     keys.clear()
     audioOn()
-    finale=ending(scene,renderer,camera,sky,helicopter,game.result)
-    if(active())document.exitPointerLock()
+    finale=ending(scene,renderer,camera,sky,helicopter,game.result,actors[9],height)
+    if(mobile)finale.button.textContent='Play again'
+    if(active())stopPlay()
     finale.button.onclick=()=>{
       if(!finale?.ready)return
       finale.close()
@@ -225,6 +312,7 @@ async function start(){
     }
   }
   document.addEventListener('keydown',e=>{
+    if(rotatePhone.open)return
     if(finale){
       if(e.code==='Space' && !e.repeat){
         e.preventDefault()
@@ -232,6 +320,7 @@ async function start(){
       }
       return
     }
+    if(showingCutscene && active())return
     if(e.code==='KeyT' && !e.repeat) toggle.click()
     if(e.code==='Escape') displayStats(false)
     if(!active() && e.code==='Space'){
@@ -240,19 +329,39 @@ async function start(){
       return
     }
     if(!active() || e.repeat) return
-    if(e.code==='Space' && grounded) { grounded=false; velocity=5.9 }
-    if(e.code==='KeyE') game.pickup()
-    if(e.code==='Digit1') game.equip(false)
-    if(e.code==='Digit2') game.equip(true)
-    if(e.code==='KeyR') game.reload()
-    if(e.code==='KeyF') game.fire()
+    action(e.code)
   })
+  function action(code){
+    if(!active() || showingCutscene || finale || dead || cleared)return
+    if(code==='Space' && grounded) { grounded=false; velocity=5.9 }
+    if(code==='KeyE') game.pickup()
+    if(code==='Digit1') game.equip(false)
+    if(code==='Digit2') game.equip(true)
+    if(code==='Switch') game.switchWeapon()
+    if(code==='Digit3') game.equip(false,true)
+    if(code==='KeyR') game.reload()
+    if(code==='KeyF') game.fire()
+  }
+  if(mobile){
+    touch=touchControls(action,look,stopPlay)
+    const preference='pine-valley.autoFire'
+    try{aimSwitch.checked=localStorage.getItem(preference)==='on'}catch{}
+    touch.setAutoFire(aimSwitch.checked)
+    aimSwitch.onchange=()=>{
+      touch.setAutoFire(aimSwitch.checked)
+      try{localStorage.setItem(preference,aimSwitch.checked?'on':'off')}catch{}
+    }
+  }
   button.disabled=false
   function prompt(){
     dead=game.dead
     cleared=game.cleared
     button.hidden=false
-    showWave(dead?1:game.wave+Number(cleared && !game.won))
+    showWave(dead?(directWave||1):game.wave+Number(cleared && !game.won))
+    if(mobile){
+      button.textContent=dead?'Try again':game.won?'Watch ending':cleared?'Start next wave':game.restored?'Tap to continue':'Tap to play'
+      return
+    }
     if(dead) button.textContent=`You died · Start over · Space or click`
     else if(game.won) button.textContent='Watch ending · Space or click'
     else if(cleared) button.textContent=`Start next wave (${game.nextCount} zombies) · Space or click`
@@ -262,6 +371,8 @@ async function start(){
   let stride=0, gait=0, sprint=0, speed=2.9
   let savedEnding=game.won
   button.onclick=()=>{
+    if(rotatePhone.open)return
+    aimSetting.hidden=true
     if(savedEnding){
       savedEnding=false
       playEnding()
@@ -282,19 +393,49 @@ async function start(){
     atmosphere(game.wave)
     audioOn()
     last=performance.now()
-    canvas.requestPointerLock()
+    if(mobile){
+      const root=document.documentElement
+      if(document.fullscreenEnabled && !document.fullscreenElement && root.requestFullscreen){
+        root.requestFullscreen({navigationUI:'hide'}).catch(()=>resize())
+      }
+      resize()
+      touchPlaying=true
+      button.hidden=true
+      touch.show(!showingCutscene)
+    }else canvas.requestPointerLock()
   }
   let last=performance.now()
   renderer.setAnimationLoop(now=>{
     const realDt=Math.max(0,(now-last)/1000)
     const dt=Math.min(.05,realDt)
     last=now
+    if(rotatePhone.open)return
     if(finale){finale.update(realDt);return}
     if(!active() || dead || cleared) return
-    const running=keys.has('ShiftLeft') || keys.has('ShiftRight')
+    if(showingCutscene){
+      const shot=game.playCutscene(Math.min(.1,realDt))
+      if(game.cutscene){
+        sky.position.copy(shot.position)
+        renderer.render(scene,shot)
+        return
+      }
+      showingCutscene=false
+      touch?.show(true)
+      document.body.classList.remove('power-shot')
+      keys.clear()
+      if(game.cleared){
+        prompt()
+        stopPlay()
+      }
+      sky.position.copy(camera.position)
+      renderer.render(scene,camera)
+      game.draw()
+      return
+    }
+    const running=touch?.sprint || keys.has('ShiftLeft') || keys.has('ShiftRight')
     const p=camera.position
     const x=p.x, z=p.z
-    const moving=['KeyW','KeyA','KeyS','KeyD'].some(key=>keys.has(key))
+    const moving=touch?.axis.x || touch?.axis.z || ['KeyW','KeyA','KeyS','KeyD'].some(key=>keys.has(key))
     speed=T.MathUtils.damp(speed,running && moving ? 5.8 : 2.9,7,dt)
     // Keep each collision step shorter than the player's radius.
     const steps=Math.max(1,Math.ceil(dt/.016))
@@ -311,14 +452,24 @@ async function start(){
     const bounce=gait*(Math.cos(2*stride)-.25*Math.cos(4*stride))
     p.y+=.037*bounce
     camera.rotation.z=-.006*sway
-    game.update(dt,p.x-x,p.z-z,contact,keys.has('KeyF'),realDt)
+    game.update(dt,p.x-x,p.z-z,contact,keys.has('KeyF') || touch?.held('KeyF'),realDt,keys.has('KeyE') || touch?.use(),mobile && aimSwitch.checked)
+    if(game.cutscene){
+      p.y=baseY
+      camera.rotation.z=0
+      showingCutscene=true
+      touch?.show(false)
+      keys.clear()
+      document.body.classList.add('power-shot')
+      renderer.render(scene,game.playCutscene(0))
+      return
+    }
     if(game.won){
       playEnding()
       return
     }
     if(game.dead || game.cleared){
       prompt()
-      document.exitPointerLock()
+      stopPlay()
     }
     sky.position.copy(p)
     renderer.render(scene,camera)
@@ -326,11 +477,15 @@ async function start(){
     camera.rotation.z=0
     p.y=baseY
   })
-  window.addEventListener('resize',()=>renderer.render(scene,camera))
+  const redraw=()=>{if(!active() && !finale){renderer.render(scene,camera);game.draw()}}
+  window.addEventListener('resize',redraw)
+  if(mobile)window.visualViewport?.addEventListener('resize',redraw)
 }
-const intro=playIntro()
+const path=location.pathname.toLowerCase().replace(/\/$/,'')
+const directWave=['/one','/two','/three','/four','/five'].indexOf(path)+1
+const intro=directWave?null:playIntro()
 start().catch(error=>{
-  intro.reveal(true)
+  intro?.reveal(true)
   button.hidden=false
   console.error(error)
   button.textContent='Forest failed to load · Refresh to retry'

@@ -1,3 +1,9 @@
+import {surround,spread} from './pursuit.js'
+import shotgunURL from '../3d modals/animated_shotgun.glb?url'
+import bossURL from '../3d modals/fat_zombie_idle_animated.glb?url'
+import {shotgunModel,mutant} from './waveFive.js'
+import fuelURL from '../3d modals/low_poly_jerry_can_-_fuel_can.glb?url'
+import generatorURL from '../3d modals/low_poly_generator.glb?url'
 import terminalURL from '../3d modals/sci_fi_display_animated.glb?url'
 import {checkpoints} from './checkpoints.js'
 import vectorURL from '../3d modals/kriss_vector_animated_free.glb?url'
@@ -14,18 +20,9 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import pistol from '../3d modals/low_poly_9mm_hand_gun.glb?url'
 import zombies from '../3d modals/polyart_zombies_with_animations_free_pack.glb?url'
 
-function fetchBuffer(url){
-  return fetch(url).then(r=>{
-    if(!r.ok) throw new Error('Asset unavailable: '+url)
-    return r.arrayBuffer()
-  })
-}
+export const actorURLs=[pistol,zombies,aid,gridURL,vectorURL,terminalURL,generatorURL,fuelURL,shotgunURL,bossURL]
 
-export function fetchActors(){
-  return Promise.all([pistol,zombies,aid,gridURL,vectorURL,terminalURL].map(fetchBuffer))
-}
-
-export function parseActors([pistolBuf,zombiesBuf,aidBuf,gridBuf,vectorBuf,terminalBuf]){
+export function parseActors([pistolBuf,zombiesBuf,aidBuf,gridBuf,vectorBuf,terminalBuf,generatorBuf,fuelBuf,shotgunBuf,bossBuf]){
   const loader=new GLTFLoader()
   return Promise.all([
     loader.parseAsync(pistolBuf,''),
@@ -33,11 +30,14 @@ export function parseActors([pistolBuf,zombiesBuf,aidBuf,gridBuf,vectorBuf,termi
     loader.parseAsync(aidBuf,''),
     gridBuf,
     loader.parseAsync(vectorBuf,''),
-    loader.parseAsync(terminalBuf,'')
+    loader.parseAsync(terminalBuf,''),
+    loader.parseAsync(generatorBuf,''),
+    loader.parseAsync(fuelBuf,'').catch(error=>console.warn('Using built-in fuel can',error)),
+    loader.parseAsync(shotgunBuf,''),loader.parseAsync(bossBuf,'')
   ])
 }
 
-export function combat(scene,camera,world,height,renderer,actors){
+export function combat(scene,camera,world,height,renderer,actors,limit,directWave=0){
   const [{scene:gun,animations:[gunTake]},{scene:pack,animations}]=actors
   const nav=navigator(new Uint8Array(actors[3]))
   const overlay=new T.Scene(), view=new T.PerspectiveCamera(60,1,.01,3)
@@ -128,6 +128,11 @@ export function combat(scene,camera,world,height,renderer,actors){
   const kits=supplies(scene,camera,world,height,actors[2].scene)
   const ammo=document.createElement('div')
   ammo.id='ammo'
+  const warning=document.createElement('div')
+  warning.id='reloadWarning'
+  warning.setAttribute('role','status')
+  warning.hidden=true
+  document.body.append(warning)
   const hit=document.createElement('div')
   hit.id='hit'
   hit.textContent='×'
@@ -141,40 +146,97 @@ export function combat(scene,camera,world,height,renderer,actors){
   document.body.append(hint)
   let owned=false, auto=false, vectorRounds=42, pistolRounds=15
   let delay=0, hiding=0, near=false
-  const capacity=()=>auto?42:15
-  const duration=()=>auto?2.25:1.35
-  function equip(useVector){
-    if(loading || hiding || auto===useVector || !owned) return
-    if(auto){
-      vectorRounds=rounds
+  const shotgun=shotgunModel(actors[8],scene,overlay)
+  let pump=false,hasShotgun=false,shells=5
+  const bossRange=30,guardCount=20
+  const bossHP=Array(2).fill(3000)
+  const bosses=[]
+  const bar=document.createElement('div')
+  bar.id='mutant'
+  bar.hidden=true
+  document.body.append(bar)
+  function updateBossBar(){
+    let closest=null,distance=Infinity
+    for(const e of enemies){
+      if(!e.boss || e.dead)continue
+      const p=e.actor.position
+      const d=Math.hypot(camera.position.x-p.x,camera.position.z-p.z)
+      if(d<distance){closest=e;distance=d}
+    }
+    bar.hidden=!closest
+    if(!closest)return
+    const life=bossHP[closest.id]
+    const label='Nearest mutant '+(closest.id+1)+' · '+life+'/3000 · '+Math.ceil(distance)+' m'+
+      (distance>bossRange?' · OUT OF RANGE':'')+(life<900?' · ENRAGED':'')
+    if(bar.textContent!==label){
+      bar.textContent=label
+      bar.style.setProperty('--life',life/30+'%')
+    }
+  }
+  const bossThreshold=100
+  const fightingBoss=()=>bossAlive() && left<=bossThreshold
+  const bossAlive=()=>wave===5 && bossHP.some(Boolean)
+  const capacity=()=>pump?5:auto?42:15
+  const duration=()=>pump?2.7:auto?2.25:1.35
+  function storeAmmo(){
+    if(pump)shells=rounds
+    else if(auto)vectorRounds=rounds
+    else pistolRounds=rounds
+  }
+  function equip(useVector,usePump=false){
+    if(loading || hiding || (auto===useVector && pump===usePump))return
+    if((useVector && !owned) || (usePump && !hasShotgun))return
+    storeAmmo()
+    if(auto && !usePump){
       hiding=.26
       vector.play('Hide',hiding)
-    }else{
-      pistolRounds=rounds
-      vector.play('Draw',.32)
     }
     auto=useVector
-    rounds=auto?vectorRounds:pistolRounds
+    pump=usePump
+    if(auto)vector.play('Draw',.32)
+    if(pump)shotgun.play('Take',.45)
+    rounds=pump?shells:auto?vectorRounds:pistolRounds
     kick=0
     elapsed=1
     showAmmo()
     save()
   }
+  function switchWeapon(){
+    if(!pump && !auto && owned)equip(true)
+    else if(!pump && hasShotgun)equip(false,true)
+    else equip(false)
+  }
   function pickup(){
-    if(!near || owned || loading || wave!==2) return
-    owned=true
-    vector.pickup.visible=false
+    if(!near || loading || hiding)return
+    if(shotgun.pickup.visible){
+      hasShotgun=true
+      shotgun.pickup.visible=false
+      equip(false,true)
+    }else if(vector.pickup.visible){
+      owned=true
+      vector.pickup.visible=false
+      equip(true)
+    }else return
+    near=false
     hint.hidden=true
-    equip(true)
   }
   let rounds=15, loading=0, savedKits, savedSpecial
   function showAmmo(){
-    ammo.textContent=(auto?'Vector':'Pistol')+'  ·  '+(loading?'Reloading…':rounds+' / '+capacity()+'  ·  R to reload')
-    ammo.style.color=rounds<=3?'#ff8269':'white'
+    const touch=document.body.classList.contains('touch-mode')
+    const low=!loading && rounds<=Math.floor(capacity()*.2)
+    ammo.textContent=(pump?'Shotgun':auto?'Vector':'Pistol')+'  ·  '+(loading?'Reloading…':rounds+' / '+capacity()+(touch?'':'  ·  R to reload'))
+    ammo.style.color=low?'#ff8269':'white'
+    warning.hidden=!low
+    warning.classList.toggle('empty',rounds===0)
+    if(low){
+      const hint=touch?'Tap Reload':'Press R'
+      warning.textContent=(rounds?'Low ammo':'Empty')+' · '+hint
+    }
   }
   function reload(){
     if(loading || hiding || rounds===capacity() || !hp) return
     loading=duration()
+    if(pump)shotgun.play('ReloadStart',.45)
     if(auto) vector.play("Reload",loading)
     click()
     showAmmo()
@@ -193,18 +255,21 @@ export function combat(scene,camera,world,height,renderer,actors){
       scene.add(drop)
     }
   }
-  const terminals=checkpoints(scene,camera,world,height,actors[5])
+  const terminals=checkpoints(scene,camera,world,height,actors[5],actors[6].scene,actors[7]?.scene)
   let completed=[]
   const key='pine-valley.progress.v1'
-  const counts=[20,50,80,150,200,300,550,700,850,1000]
+  const counts=[20,50,80,150,200]
+  // Retired wave sizes are only used to validate older saves.
+  const retiredCounts=[250,300,350,400,500]
+  const previousCounts=[20,50,80,150,200,300,550,700,850,1000]
   const size=n=>counts[n-1]
   let best=0, lifetime=0, runKills=0
-  let wave=1, left=size(1), serial=0, restored=false
+  let wave=directWave||1, left=size(wave), serial=0, restored=false
   try{
-    const data=JSON.parse(localStorage.getItem(key))
+    const data=directWave?null:JSON.parse(localStorage.getItem(key))
     // Preserve the fraction remaining in saves from the old doubling schedule.
     const previousThird=data?.schedule===2 && data.wave===3
-    const oldSize=previousThird ? 100 : data && !data.schedule ? 5*2**(data.wave-1) : size(data?.wave)
+    const oldSize=previousThird ? 100 : data && !data.schedule ? 5*2**(data.wave-1) : data?.schedule===4 ? (size(data.wave) ?? retiredCounts[data.wave-6]) : previousCounts[data?.wave-1]
     if(data && Number.isSafeInteger(data.wave) && data.wave>=1 &&
        Number.isSafeInteger(oldSize) && Number.isInteger(data.left) &&
        data.left>=0 && data.left<=oldSize &&
@@ -219,7 +284,21 @@ export function combat(scene,camera,world,height,renderer,actors){
       owned=wave>=2 && data.owned===true
       auto=owned && data.auto===true
       if(owned && Number.isInteger(data.vectorRounds) && data.vectorRounds>=0 && data.vectorRounds<=42) vectorRounds=data.vectorRounds
-      rounds=auto?vectorRounds:pistolRounds
+      hasShotgun=wave>=5 && data.hasShotgun===true
+      pump=hasShotgun && data.pump===true && !auto
+      if(Number.isInteger(data.shells) && data.shells>=0 && data.shells<=5)shells=data.shells
+      const validHP=n=>Number.isInteger(n) && n>=0 && n<=3000
+      if(data.wave>counts.length || (wave===5 && data.bossHP===0))bossHP.fill(0)
+      else if(wave===5){
+        const saved=data.bossHP
+        if(Array.isArray(saved) && [bossHP.length,4,10].includes(saved.length) && saved.every(validHP)){
+          // Credit kills and damage from the earlier finales first.
+          const kept=saved.length>bossHP.length?saved.slice().sort((a,b)=>a-b).slice(0,bossHP.length):saved
+          kept.forEach((life,i)=>bossHP[i]=life)
+          if(!bossHP.some(Boolean))left=0
+        }else if(validHP(saved))bossHP[0]=saved
+      }
+      rounds=pump?shells:auto?vectorRounds:pistolRounds
       if(Array.isArray(data.kits) && data.kits.length<=10 && data.kits.every(p=>
         Array.isArray(p) && p.length===2 && p.every(Number.isFinite) && Math.hypot(...p)<120)) savedKits=data.kits
       // Older saves only recorded the current run.
@@ -232,18 +311,39 @@ export function combat(scene,camera,world,height,renderer,actors){
   }catch(error){ console.warn('Save unavailable',error) }
 
   function save(){
-    hud.textContent=`Wave ${wave}   ·   ${left} left`
-    if(!left && terminals.finished) best=Math.max(best,wave)
-    if(auto) vectorRounds=rounds
-    else pistolRounds=rounds
-    const run=hp ? {wave,left,hp,runKills,completed:terminals.completed,rounds:pistolRounds,owned,auto,vectorRounds,kits:kits.positions(),special:kits.available} : {wave:1,left:size(1),hp:100}
-    try{localStorage.setItem(key,JSON.stringify({...run,best,lifetime,schedule:3}))}
+    hud.textContent=fightingBoss()?`Wave 5 · ${bossHP.filter(Boolean).length} mutants left`:`Wave ${wave}   ·   ${left} left`
+    if(!left && !bossAlive() && terminals.finished) best=Math.max(best,wave)
+    storeAmmo()
+    if(!fightingBoss())bar.hidden=true
+    if(directWave)return
+    const run=hp ? {hasShotgun,pump,shells,bossHP,wave,left,hp,runKills,completed:terminals.completed,rounds:pistolRounds,owned,auto,vectorRounds,kits:kits.positions(),special:kits.available} : {wave:1,left:size(1),hp:100}
+    try{localStorage.setItem(key,JSON.stringify({...run,best,lifetime,schedule:4}))}
     catch(error){console.warn('Could not save progress',error)}
   }
   // Keep large waves playable by bringing in replacements as slots open.
-  function reinforce(){
+  function reinforce(reveal=true){
     const inHouse=Math.abs(camera.position.x-8)<12.8 && Math.abs(camera.position.z+32)<9.6
-    while(enemies.length<Math.min(24,left)){
+    if(fightingBoss() && !enemies.some(e=>e.boss)){
+      const centerX=inHouse?8:camera.position.x*.93
+      const centerZ=inHouse?-18:camera.position.z*.93
+      bossHP.forEach((life,id)=>{
+        if(!life)return
+        const angle=id*2*Math.PI/bossHP.length
+        let x=centerX+Math.sin(angle)*14
+        let z=centerZ+Math.cos(angle)*(inHouse?6:14)
+        if(Math.abs(x-8)<15 && Math.abs(z+32)<12){
+          z=z>-32?-19:-45
+        }
+        const rig=bosses[id]??=mutant({scene:clone(actors[9].scene),animations:actors[9].animations})
+        const enemy=rig.spawn(x,height(x,z),z,reveal)
+        enemy.id=id
+        enemies.push(enemy)
+        scene.add(enemy.actor)
+      })
+    }
+    const target=fightingBoss()?guardCount:bossAlive()?Math.min(24,left,left-bossThreshold+guardCount):Math.min(24,left)
+    const living=enemies.filter(e=>!e.boss && !e.dead).length
+    for(let i=living;i<target;i++){
       const s=serial++
       if(inHouse){
         const indoor=nav.roomSpawn(camera.position,s)
@@ -271,6 +371,7 @@ export function combat(scene,camera,world,height,renderer,actors){
     for(const {actor} of enemies) scene.remove(actor)
     enemies.length=0
     cooldown=kick=loading=delay=hiding=0
+    shotgun.pickup.visible=wave>=5 && !hasShotgun
     vector.pickup.visible=wave===2 && !owned
     near=false
     hint.hidden=true
@@ -288,13 +389,16 @@ export function combat(scene,camera,world,height,renderer,actors){
     for(const animation of damage.getAnimations()) animation.cancel()
     showHealth()
     save()
-    if(hp) reinforce()
+    if(hp) reinforce(false)
   }
   function reset(){
-    wave=1
+    wave=directWave||1
     runKills=0
     serial=0
     hp=100
+    hasShotgun=pump=false
+    shells=5
+    bossHP.fill(3000)
     auto=owned=false
     vectorRounds=42
     rounds=pistolRounds=15
@@ -302,62 +406,115 @@ export function combat(scene,camera,world,height,renderer,actors){
     begin()
   }
   function advance(){
-    if(left || !terminals.finished || !hp || wave>=counts.length) return
+    if(left || bossAlive() || !terminals.finished || !hp || wave>=counts.length) return
     left=size(++wave)
     begin()
   }
   begin()
   const ray=new T.Ray(), point=new T.Vector3(),box=new T.Box3()
   function fire(){
-    if(loading || hiding || !hp || (!left && terminals.finished) || (auto && delay>0)) return
+    if(loading || hiding || !hp || (!left && !bossAlive() && terminals.finished) || ((auto || pump) && delay>0)) return
     if(!rounds){ click(); return }
     if(auto){
       delay=.1
       vector.play('Shoot',.1)
     }
+    if(pump){
+      delay=.85
+      shotgun.play('Shoot',.85)
+    }
     terminals.interrupt()
     rounds--
     showAmmo()
-    shot()
+    shot(pump)
     elapsed=0
     kick=1
     ray.origin.copy(camera.position)
     camera.getWorldDirection(ray.direction)
+    const hits=new Set()
+    trace(hits)
+    if(pump){
+      for(let i=0;i<6;i++){
+        const angle=i*Math.PI/3
+        ray.direction.set(.067*Math.cos(angle),.067*Math.sin(angle),-1).normalize().applyQuaternion(camera.quaternion)
+        trace(hits)
+      }
+    }
+    save()
+  }
+  function targetUnderAim(hits){
     let nearest=world.rayIntersect(ray)?.distance ?? Infinity
     let victim
     for(const e of enemies){
-      if(e.dead) continue
+      if(e.dead && !hits?.has(e)) continue
       const p=e.actor.position
-      box.min.set(p.x-.36,p.y,p.z-.35)
-      box.max.set(p.x+.36,p.y+1.8,p.z+.4)
+      if(e.boss){
+        if(Math.hypot(p.x-ray.origin.x,p.z-ray.origin.z)>bossRange)continue
+        box.min.set(p.x-1.1,p.y,p.z-1.1)
+        box.max.set(p.x+1.1,p.y+3.25,p.z+1.1)
+      }else{
+        box.min.set(p.x-.36,p.y,p.z-.35)
+        box.max.set(p.x+.36,p.y+1.8,p.z+.4)
+      }
       if(ray.intersectBox(box,point) && point.distanceTo(ray.origin)<nearest){
         nearest=point.distanceTo(ray.origin)
         victim=e
       }
     }
-    if(victim){
+    return victim && {victim,nearest}
+  }
+  function trace(hits){
+    const target=targetUnderAim(hits)
+    if(!target)return
+    const {victim,nearest}=target
+    if(!hits.has(victim)){
+      hits.add(victim)
       splatter(ray.at(nearest,new T.Vector3()))
+      if(victim.boss){
+        const head=ray.at(nearest,point).y-victim.actor.position.y>2.55
+        bossHP[victim.id]=Math.max(0,bossHP[victim.id]-(pump?150:auto?20:30)*(head?3:1))
+        if(bossHP[victim.id])return
+      }
+      if(victim.boss && !bossAlive()){
+        // The horde falls with the last Mutant. Cancel unspawned reserves without awarding kills.
+        for(const other of enemies){
+          if(other.boss || other.dead)continue
+          other.dead=.001
+          lifetime++
+          runKills++
+        }
+        left=0
+      }
       victim.dead=.001
       lifetime++
       runKills++
-      left--
+      if(!victim.boss)left=Math.max(0,left-1)
       hud.animate([{color:'#ff7044'},{color:'white'}],240)
     }
-    save()
   }
-  function update(dt,dx=0,dz=0,onGround=true,held=false,realDt=dt){
+  function update(dt,dx=0,dz=0,onGround=true,held=false,realDt=dt,useHeld=false,autoFire=false){
     delay=delay<=dt+1e-6?0:delay-dt
     hiding=Math.max(0,hiding-dt)
     vector.update(dt)
-    if(vector.pickup.visible){
-      vector.pickup.rotation.y+=dt
-      near=camera.position.distanceTo(vector.pickup.position)<2
+    if(pump)shotgun.update(dt)
+    if(shotgun.pickup.visible || vector.pickup.visible){
+      const item=shotgun.pickup.visible?shotgun.pickup:vector.pickup
+      const name=shotgun.pickup.visible?(document.body.classList.contains('touch-mode')?'Shotgun':'Shotgun [3]'):'KRISS Vector'
+      item.rotation.y+=dt
+      near=camera.position.distanceTo(item.position)<2
       hint.hidden=false
-      const label=near?'E · Pick up KRISS Vector':'KRISS Vector · Inside the house'
+      const label=near?(document.body.classList.contains('touch-mode')?'EQUIP · Pick up ':'E · Pick up ')+name:name+' · Inside the house'
       if(hint.textContent!==label)hint.textContent=label
     }
     if(loading){
+      const before=loading
       loading=Math.max(0,loading-dt)
+      if(pump){
+        for(const t of [2.25,1.9,1.55,1.2,.85]){
+          if(before>t && loading<=t){shotgun.play('Reload',.35);click()}
+        }
+        if(before>.5 && loading<=.5)shotgun.play('ReloadEnd',.5)
+      }
       if(!loading){
         rounds=capacity()
         click()
@@ -388,16 +545,28 @@ export function combat(scene,camera,world,height,renderer,actors){
     elapsed+=dt
     poseGun()
     kick=Math.max(0,kick-dt*(auto?12:6))
-    if(held && auto && rounds && !delay)fire()
-    const zombieSpeed=Math.min(2.7,1.42+(wave-1)*.12)
-    const walkRate=1.3*(zombieSpeed/1.42)
+    if(autoFire && rounds && !delay && !loading && !hiding && !useHeld && hp){
+      ray.origin.copy(camera.position)
+      camera.getWorldDirection(ray.direction)
+      if(targetUnderAim()){
+        fire()
+        if(!auto && !pump)delay=.3
+      }
+    }else if(held && auto && rounds && !delay)fire()
+    let relocated=false
+    const normalSpeed=Math.min(2.7,1.42+(wave-1)*.12)
     for(const e of enemies){
+      const zombieSpeed=e.boss?(bossHP[e.id]<900?3.55:2.45):normalSpeed
+      const walkRate=1.3*(zombieSpeed/1.42)
       const p=e.actor.position
       if(e.dead){
         e.dead+=dt
         e.actor.rotation.x=-Math.min(1,e.dead*2.5)*Math.PI/2
         if(e.dead>1) scene.remove(e.actor)
         continue
+      }
+      if(e.boss && !relocated && Math.hypot(camera.position.x-p.x,camera.position.z-p.z)>31){
+        relocated=surround(e,enemies,camera.position,world,height,limit)
       }
       const delta=camera.position.clone().sub(p)
       delta.y=0
@@ -407,14 +576,15 @@ export function combat(scene,camera,world,height,renderer,actors){
         closest=distance
         pan=(-delta.x*Math.cos(camera.rotation.y)+delta.z*Math.sin(camera.rotation.y))/Math.max(.01,distance)
       }
-      const visible=distance<1 && nav.clear(p,camera.position,2)
+      const visible=distance<(e.boss?2.1:1) && nav.clear(p,camera.position,2)
       if(visible && camera.position.y-p.y<2.6){
         if(!cooldown){
           cooldown=1
-          hp=Math.max(0,hp-10)
+          hp=Math.max(0,hp-(e.boss?15:10))
           save()
           showHealth()
-          e.swing.reset().setEffectiveTimeScale(1.35).play()
+          if(e.boss)e.strike()
+          else e.swing.reset().setEffectiveTimeScale(1.35).play()
           damage.animate([{opacity:Math.min(1,1-hp/100+.48)},{opacity:1-hp/100}],{duration:420,easing:'ease-out'})
           health.animate([{color:'#ff5040'},{color:'white'}],350)
         }
@@ -444,17 +614,20 @@ export function combat(scene,camera,world,height,renderer,actors){
           p.addScaledVector(route,Math.min(1,dt*zombieSpeed/length))
           p.y=height(p.x,p.z)
         }
-        e.mixer.update(dt*walkRate)
+        e.mixer.update(e.boss?dt:dt*walkRate)
         guardArms(e.actor,e.arms,nav)
         continue
       }
-      for(const other of enemies){
-        if(other===e || other.dead) continue
-        const away=p.clone().sub(other.actor.position)
-        away.y=0
-        if(away.length()<.9) delta.addScaledVector(away.normalize(),distance*1.2)
+      if(e.boss){
+        spread(e,enemies,delta,distance)
+      }else{
+        for(const other of enemies){
+          if(other===e || other.dead)continue
+          const away=p.clone().sub(other.actor.position).setY(0)
+          if(away.length()<.9)delta.addScaledVector(away.normalize(),distance*1.2)
+        }
       }
-      if(distance>.83){
+      if(distance>(e.boss?1.65:.83)){
         const direction=delta.normalize()
         const probe=new T.Ray(p.clone(),direction.clone())
         probe.origin.y+=.86
@@ -467,14 +640,19 @@ export function combat(scene,camera,world,height,renderer,actors){
           break
         }
       }
-      e.mixer.update(dt*(distance>.83?walkRate:1))
+      e.mixer.update(dt*(!e.boss && distance>.83?walkRate:1))
       guardArms(e.actor,e.arms,nav)
     }
     for(let i=enemies.length-1;i>=0;i--){
       if(enemies[i].dead>1) enemies.splice(i,1)
     }
-    if(hp && terminals.update(realDt))save()
+    if(hp && terminals.update(realDt,useHeld))save()
+    if(terminals.power.starting){
+      for(const e of enemies)e.actor.visible=false
+      return true
+    }
     reinforce()
+    if(wave===5)updateBossBar()
     tickSound(dt,hp,onGround?motion.length():0,closest,pan)
     return hp>0
   }
@@ -490,7 +668,9 @@ export function combat(scene,camera,world,height,renderer,actors){
     index.position.z=kick*5
     flash.intensity=kick>.62?1.8:0
     vector.held.visible=auto || hiding>0
-    grip.visible=!vector.held.visible
+    shotgun.held.visible=pump
+    shotgun.draw(kick,sway,bounce,loading)
+    grip.visible=!vector.held.visible && !pump
     if(vector.held.visible) vector.draw(view,kick,sway,bounce)
     renderer.autoClear=false
     renderer.clearDepth()
@@ -502,12 +682,27 @@ export function combat(scene,camera,world,height,renderer,actors){
     vector.held.visible=true
     await renderer.compileAsync(overlay,view)
   }
-  return {fire,reload,pickup,equip,update,draw,compile,reset,advance,restored,
-    get result(){return {'Zombies killed':runKills,'Final wave checkpoints':terminals.completed.length,'Health remaining':hp+' / 100','Lifetime kills':lifetime}},
+  return {fire,reload,pickup,equip,switchWeapon,update,draw,compile,reset,advance,restored,
+    get cutscene(){return terminals.power.starting || bosses.some(b=>b.intro.active)},
+    playCutscene(dt){
+      const lead=bosses.find(b=>b?.intro.active)
+      if(lead){
+        const shot=lead.intro.frame(dt,camera)
+        for(const b of bosses)if(b?.intro.active && b!==lead)b.intro.frame(dt,camera,false)
+        for(const e of enemies)if(!e.boss)e.actor.visible=!lead.intro.active
+        return shot
+      }
+      if(terminals.update(dt,false)){
+        for(const e of enemies)e.actor.visible=true
+        save()
+      }
+      return terminals.power.frame()
+    },
+    get result(){return {'Zombies killed':runKills,'Waves survived':wave,'Health remaining':hp+' / 100','Lifetime kills':lifetime}},
     get records(){return {best,lifetime}},
     get wave(){return wave},
     get dead(){return hp===0},
-    get cleared(){return left===0 && !enemies.length && terminals.finished},
+    get cleared(){return !bossAlive() && left===0 && !enemies.length && terminals.finished},
     get won(){return wave===counts.length && this.cleared && hp>0},
     get nextCount(){return size(wave+1)}
   }

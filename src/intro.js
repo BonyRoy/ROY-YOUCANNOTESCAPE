@@ -57,6 +57,22 @@ export function playIntro(){
   const settled=new Promise(resolve=>setTimeout(resolve,4500))
   const briefing=document.querySelector('#briefing')
   const ok=briefing.querySelector('button')
+  const meter=briefing.querySelector('#loadMeter')
+  const bar=meter.querySelector('progress')
+  const detail=meter.querySelector('small span')
+  function progress(value,message='Forest ready'){
+    detail.textContent=message
+    meter.classList.toggle('ready',value===100)
+    bar.value=value
+    meter.querySelector('output').textContent=value+'%'
+    meter.querySelector('label').textContent=value===100?'Ready':value>=90?'Preparing graphics':value>=80?'Building the world':value>=40?'Preparing models':'Downloading assets'
+  }
+  const [amount,rate]=meter.querySelectorAll('.transfer span')
+  function transfer(bytes,total,speed,done){
+    const mb=n=>(n/1e6).toFixed(2)
+    amount.textContent=mb(bytes)+' MB'+(total?' / '+mb(total)+' MB':' downloaded')
+    rate.textContent=(done?'Avg. ':'')+mb(speed)+' MB/s'
+  }
   const shown=settled.then(async()=>{
     briefing.hidden=false
     await curtain.animate([{opacity:1},{opacity:0}],{duration:500,fill:'forwards'}).finished
@@ -67,15 +83,21 @@ export function playIntro(){
   const accepted=new Promise(resolve=>{
     ok.onclick=()=>{
       ok.disabled=true
-      ok.textContent='Loading…'
+      ok.hidden=true
+      meter.hidden=false
+      meter.scrollIntoView({block:"nearest"})
       resolve()
     }
   })
   return {
-    settled:shown,
+    settled:shown,progress,transfer,
     async reveal(failed=false){
       await shown
-      if(!failed)await accepted
+      if(!failed){
+        await accepted
+        progress(100)
+        await new Promise(requestAnimationFrame)
+      }
       if(!reduced)await briefing.animate([{opacity:1},{opacity:0}],{duration:250}).finished
       briefing.remove()
     }

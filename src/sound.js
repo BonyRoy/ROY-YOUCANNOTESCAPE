@@ -38,7 +38,13 @@ function voice(type,hz,end,duration,volume,delay=0,pan=0){
   src.start(time)
   src.stop(time+duration)
 }
-export function shot(){
+export function shot(pump=false){
+  if(pump){
+    voice('noise',1100,65,1.1,.85)
+    voice('sine',125,30,.48,.58)
+    voice('noise',2700,700,.16,.28,.42)
+    voice('noise',780,2400,.13,.28,.63)
+  }
   voice('noise',6500,1300,.095,.67)
   voice('sine',175,42,.29,.38)
   voice('noise',950,130,.7,.42)
@@ -77,4 +83,32 @@ export function rotorBeat(level,pan){
 export function lastHeartbeat(){
   voice('sine',110,42,.29,.31)
   voice('sine',85,49,.21,.22,.23)
+}
+
+export function startGenerator(){
+  click()
+  // Starter motor turns over, catches, then settles into a lower rumble.
+  voice('sawtooth',78,195,.85,.17)
+  for(let i=0;i<5;i++){
+    const t=i*.15
+    voice('noise',750,115,.16,.36,t)
+    voice('sine',110,43,.2,.24,t)
+  }
+  voice('noise',480,90,.88,.46,.65)
+  voice('sawtooth',112,46,1.45,.28,.66)
+}
+export function enginePulse(level){
+  voice('sawtooth',46,41,.23,.085*level)
+  voice('noise',190,80,.13,.16*level)
+}
+
+export function eruption(){
+  voice('noise',155,48,2.2,.7)
+  voice('sine',80,29,1.2,.42)
+  for(let i=0;i<13;i++)voice('noise',1100,90,.25,.24,i*.095,Math.sin(i)*.55)
+}
+export function mutantRoar(){
+  voice('sawtooth',97,34,1.7,.32)
+  voice('sawtooth',105,41,1.5,.26)
+  voice('noise',560,125,1.55,.57)
 }

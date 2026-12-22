@@ -58,5 +58,6 @@ export function brushText(heading,label){
   heading.setAttribute('aria-label',label)
   heading.innerHTML=`<svg aria-hidden="true" viewBox="-24 -23 ${offset+48} 152">${art}</svg>`
 }
+
 const heading=document.querySelector('h1')
 brushText(heading,heading.textContent)
