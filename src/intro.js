@@ -72,6 +72,8 @@ export function playIntro(){
     const mb=n=>(n/1e6).toFixed(2)
     amount.textContent=mb(bytes)+' MB'+(total?' / '+mb(total)+' MB':' downloaded')
     rate.textContent=(done?'Avg. ':'')+mb(speed)+' MB/s'
+    const value=done?40:total?Math.min(40,Math.round((bytes/total)*40)):0
+    progress(value,done?'Downloads complete':'Downloading game assets')
   }
   const shown=settled.then(async()=>{
     briefing.hidden=false

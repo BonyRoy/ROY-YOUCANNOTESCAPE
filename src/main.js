@@ -232,7 +232,7 @@ async function start(){
   const [,buffers]=await Promise.all([
     intro?.settled,
     downloadAssets([forestURL,collisionURL,houseURL,helicopterURL,...actorURLs],intro?.transfer,
-      Number(document.querySelector('meta[name="game-asset-bytes"]')?.content))
+      Number(document.querySelector('meta[name="game-asset-bytes"]')?.content)||0)
   ])
   const [forestBuf,collisionBuf,houseBuf,heliBuf,...actorBufs]=buffers
   const prepare=trackStage(40,'Preparing')
@@ -487,6 +487,8 @@ const intro=directWave?null:playIntro()
 start().catch(error=>{
   intro?.reveal(true)
   button.hidden=false
+  button.disabled=false
   console.error(error)
-  button.textContent='Forest failed to load · Refresh to retry'
+  button.textContent='Forest failed to load · Click to retry'
+  button.onclick=()=>location.reload()
 })
