@@ -139,7 +139,7 @@ body.cinematic > :not(canvas):not(#ending) { display:none!important }
 #ending section {padding:36px 0}
 #ending .logo {width:min(85vw,830px); transform:rotate(-3deg)}
 #ending h2 {font-size:clamp(16px,2vw,25px); letter-spacing:.1em; text-transform:uppercase}
-#ending dl {display:grid; grid-template-columns:1fr 1fr; gap:24px; margin:36px auto; max-width:520px}
+#ending dl {display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:24px; margin:36px auto; max-width:520px}
 #ending dt {color:#bfb5a7; font-size:14px}
 #ending dd {margin:4px; font-size:30px}
 #ending button {background:#9d2118}
