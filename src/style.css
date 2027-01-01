@@ -316,14 +316,17 @@ body > canvas {touch-action:none}
   .touch-mode #briefing .launch {padding-bottom:6px}
 }
 
-/* The rotation prompt stays above both gameplay and cinematic overlays. */
-/* Extend the forest behind Safari's retractable toolbar while keeping
-   the prompt and rotation-lock hint inside the visible viewport. */
-html:has(#rotatePhone[open]) {background:#080505; overscroll-behavior:none}
-#rotatePhone::backdrop {
-  position:fixed; inset:0; height:100vh; height:100lvh;
-  background:#080505 url('/portrait-forest.jpg') center / cover no-repeat;
+/* Paint the same forest on the page and dialog. iOS can clip the modal
+   backdrop above the home indicator in standalone mode. */
+html:has(#rotatePhone[open]), #rotatePhone::backdrop {
+  min-height:100vh;
+  min-height:max(100lvh,var(--portrait-screen,0px));
+  background:#080505 url('/portrait-forest.jpg') center top / cover no-repeat;
+  overscroll-behavior:none;
 }
+body:has(#rotatePhone[open]) {background:transparent}
+body:has(#rotatePhone[open]) > canvas {visibility:hidden}
+#rotatePhone::backdrop {position:fixed; inset:0}
 body #rotatePhone[open] {
   display:flex!important; flex-direction:column; align-items:center; justify-content:center;
   position:fixed; inset:0; box-sizing:border-box; margin:0;

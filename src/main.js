@@ -29,6 +29,11 @@ function resize(){
   const height=Math.round(viewport?.height || innerHeight)
   if(!width || !height)return
   document.documentElement.style.setProperty('--play-height',height+'px')
+  // An iPhone Home Screen app can report a viewport shorter than the display
+  // by the status bar height, even with viewport-fit=cover.
+  if(mobile && (navigator.standalone || matchMedia('(display-mode: standalone)').matches)){
+    document.documentElement.style.setProperty('--portrait-screen',Math.max(screen.width,screen.height)+'px')
+  }
   camera.aspect=width/height
   camera.updateProjectionMatrix()
   // Keep the HUD at native resolution while reducing cinematic GPU work.
