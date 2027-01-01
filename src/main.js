@@ -31,7 +31,10 @@ function resize(){
   document.documentElement.style.setProperty('--play-height',height+'px')
   camera.aspect=width/height
   camera.updateProjectionMatrix()
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
+  // Keep the HUD at native resolution while reducing cinematic GPU work.
+  const mobileStory=mobile && document.body.classList.contains('story-playing')
+  const scale=mobileStory?Math.min(1,960/Math.max(width,height)):1.5
+  renderer.setPixelRatio(Math.min(devicePixelRatio,scale))
   renderer.setSize(width,height)
 }
 resize()
@@ -435,7 +438,7 @@ async function start(){
     if(finale){finale.update(realDt);return}
     if(recap || !active() || dead || cleared) return
     if(story){
-      const shot=story.frame(Math.min(.1,realDt))
+      const shot=story.frame(realDt)
       if(shot){
         sky.position.copy(shot.position)
         renderer.render(scene,shot)
@@ -443,6 +446,7 @@ async function start(){
         return
       }
       story=null
+      if(mobile)resize()
       showingCutscene=false
       keys.clear()
       sky.position.copy(camera.position)

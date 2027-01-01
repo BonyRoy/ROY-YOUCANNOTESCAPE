@@ -40,7 +40,9 @@ export function waveStory(wave, camera, target, mobile){
       stopNarration??=narrate(wave)
       const close=time>=shotSeconds
       const local=time%shotSeconds
-      const t=reduced?.5:local/shotSeconds
+      // Reduce Motion keeps a small, smooth drift instead of two frozen shots.
+      const phase=local/shotSeconds
+      const t=reduced ? .4+.2*phase : phase
       const line=close?second:first
       if(caption.textContent!==line)caption.textContent=line
       progress.style.transform='scaleX('+time/duration+')'
