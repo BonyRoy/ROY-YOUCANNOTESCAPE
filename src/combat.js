@@ -683,6 +683,11 @@ export function combat(scene,camera,world,height,renderer,actors,limit,directWav
     await renderer.compileAsync(overlay,view)
   }
   return {fire,reload,pickup,equip,switchWeapon,update,draw,compile,reset,advance,restored,
+    get storyTarget(){
+      if(wave===2)return vector.pickup.position
+      if(wave===5)return shotgun.pickup.position
+      return terminals.storyTarget
+    },
     get cutscene(){return terminals.power.starting || bosses.some(b=>b.intro.active)},
     playCutscene(dt){
       const lead=bosses.find(b=>b?.intro.active)

@@ -317,13 +317,22 @@ body > canvas {touch-action:none}
 }
 
 /* The rotation prompt stays above both gameplay and cinematic overlays. */
-#rotatePhone::backdrop {background:#080505}
+/* Extend the forest behind Safari's retractable toolbar while keeping
+   the prompt and rotation-lock hint inside the visible viewport. */
+html:has(#rotatePhone[open]) {background:#080505; overscroll-behavior:none}
+#rotatePhone::backdrop {
+  position:fixed; inset:0; height:100vh; height:100lvh;
+  background:#080505 url('/portrait-forest.jpg') center / cover no-repeat;
+}
 body #rotatePhone[open] {
   display:flex!important; flex-direction:column; align-items:center; justify-content:center;
   position:fixed; inset:0; box-sizing:border-box; margin:0;
-  width:100%; max-width:none; height:100%; height:100dvh; max-height:none;
+  width:100%; max-width:none; height:100vh; height:100lvh; max-height:none;
   border:0; outline:none; padding:0 16px; overflow:hidden; touch-action:none;
-  background:#080505 url('/portrait-forest.jpg') center / 100% 100% no-repeat;
+  --toolbar:max(0px,calc(100lvh - 100dvh));
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:calc(var(--toolbar) + env(safe-area-inset-bottom,0px));
+  background:transparent;
   color:#fff1db; text-align:center; font-family:system-ui,sans-serif;
 }
 #rotatePhone svg {width:min(28vw,14dvh,122px); filter:drop-shadow(0 0 14px #ec391835)}
@@ -345,6 +354,7 @@ body #rotatePhone[open] {
 }
 #rotatePhone small {
   position:absolute; bottom:max(7%,calc(env(safe-area-inset-bottom) + 14px));
+  bottom:calc(var(--toolbar) + max(7dvh,env(safe-area-inset-bottom) + 14px));
   color:#e5d4c9; font-size:clamp(12px,3.25vw,16px); text-shadow:0 1px 5px black;
 }
 
@@ -418,3 +428,35 @@ body:has(#reloadWarning.empty:not([hidden])) #touchPad [data-key=KeyR] {
 .phone-hud #reloadWarning {top:calc(var(--hud-top) + 29px)}
 .phone-hud #heal {top:calc(var(--hud-top) + 38px); bottom:auto; left:calc(env(safe-area-inset-left) + 18px); font-size:14px}
 #menu:has(button:not([hidden])) ~ #phoneMessages {display:none}
+
+body.story-playing:has(#menu button[hidden]) > :not(canvas,#story,#rotatePhone),
+body.story-playing:has(#menu button:not([hidden])) #story { display:none!important }
+#story {
+  position:fixed; inset:0; z-index:10; pointer-events:none; color:#fff6e6;
+  background:linear-gradient(#000 0 8%,transparent 27% 54%,#000e 91%,#000 92%),
+    rgba(0,0,0,var(--fade));
+  font:600 clamp(15px,2.6vh,27px)/1.4 system-ui; text-shadow:0 2px 5px black;
+}
+#story header,#story small { position:absolute; top:4%; transform:translateY(-50%); font:700 clamp(10px,1.7vh,16px) monospace }
+#story header { left:5%; color:#ff805c; letter-spacing:.14em; text-transform:uppercase }
+#story small { right:5%; color:#ddd }
+#story p { position:absolute; bottom:12%; left:50%; transform:translateX(-50%); margin:0; width:min(84%,38em); text-align:center; text-wrap:balance }
+#story i { position:absolute; bottom:5%; left:5%; width:90%; height:2px; background:#ff714f; transform-origin:left }
+
+body:has(#wave-recap[open]) > :not(canvas,#wave-recap,#rotatePhone) { display:none!important }
+#wave-recap {
+  box-sizing:border-box; width:min(390px,90vw); max-height:92dvh;
+  padding:clamp(14px,4vh,26px); border:1px solid #ffcfaa40; border-radius:16px;
+  background:#111914f5; color:#fff6e6; text-align:center;
+  font:500 clamp(14px,2vh,16px)/1.4 system-ui; box-shadow:0 14px 60px #0009
+}
+#wave-recap::backdrop { background:#05090688; backdrop-filter:blur(4px) }
+#wave-recap small { color:#ff805c; font:700 12px monospace; letter-spacing:.18em }
+#wave-recap h2 { margin:3px 0 10px; font-size:1.5em }
+#wave-recap p { margin:6px 0; text-wrap:balance }
+#wave-recap button {
+  display:inline-flex; align-items:center; gap:9px; margin-top:10px; padding:12px 30px;
+  background:#ff805c; color:#1d110d; font-weight:750; border:0
+}
+#wave-recap button:hover { background:#ffa080 }
+#wave-recap button:focus-visible { outline:2px solid #fff6e6; outline-offset:3px }

@@ -1,3 +1,4 @@
+import {waveStory,showRecap} from './story.js'
 import './pageInput.js'
 import {mobile,touchControls} from './touch.js'
 import {downloadAssets} from './download.js'
@@ -320,6 +321,17 @@ async function start(){
       }
       return
     }
+    if(recap){
+      if(e.code==='Space'){
+        e.preventDefault()
+        if(!e.repeat)recap.querySelector('button').click()
+      }
+      return
+    }
+    if(story && active()){
+      if(e.code==='Space' && !e.repeat)story.skip()
+      return
+    }
     if(showingCutscene && active())return
     if(e.code==='KeyT' && !e.repeat) toggle.click()
     if(e.code==='Escape') displayStats(false)
@@ -369,6 +381,10 @@ async function start(){
   }
   prompt()
   let stride=0, gait=0, sprint=0, speed=2.9
+  let story=null, recap=null, needsStory=!game.restored
+  document.addEventListener('pointerdown',()=>{
+    if(mobile && active())story?.skip()
+  })
   let savedEnding=game.won
   button.onclick=()=>{
     if(rotatePhone.open)return
@@ -386,12 +402,18 @@ async function start(){
       speed=2.9
       if(dead || game.won) game.reset()
       else game.advance()
+      needsStory=true
       dead=cleared=false
     }
     displayStats(false)
     showWave(game.wave)
     atmosphere(game.wave)
     audioOn()
+    if(needsStory){
+      story=waveStory(game.wave,camera,game.storyTarget,mobile)
+      showingCutscene=true
+      needsStory=false
+    }
     last=performance.now()
     if(mobile){
       const root=document.documentElement
@@ -411,7 +433,27 @@ async function start(){
     last=now
     if(rotatePhone.open)return
     if(finale){finale.update(realDt);return}
-    if(!active() || dead || cleared) return
+    if(recap || !active() || dead || cleared) return
+    if(story){
+      const shot=story.frame(Math.min(.1,realDt))
+      if(shot){
+        sky.position.copy(shot.position)
+        renderer.render(scene,shot)
+        if(game.wave===1)game.draw()
+        return
+      }
+      story=null
+      showingCutscene=false
+      keys.clear()
+      sky.position.copy(camera.position)
+      renderer.render(scene,camera)
+      stopPlay()
+      recap=showRecap(game.wave,()=>{
+        recap=null
+        button.click()
+      })
+      return
+    }
     if(showingCutscene){
       const shot=game.playCutscene(Math.min(.1,realDt))
       if(game.cutscene){

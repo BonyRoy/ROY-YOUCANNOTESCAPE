@@ -56,14 +56,14 @@ export function generatorPower(scene,camera,model){
   }
   let running=false,time=0,pulse=0
   function reset(wave,restored){
-    running=wave===3 && restored
+    running=wave>3 || (wave===3 && restored)
     time=running?duration:0
     pulse=0
     model.position.copy(home)
     smoke.removeFromParent()
     smoke.visible=false
-    if(wave===3)model.parent.add(smoke)
-    illuminate(wave>3 || running?1:0)
+    if(wave>=3)model.parent.add(smoke)
+    illuminate(running?1:0)
   }
   function start(){
     running=true

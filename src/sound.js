@@ -112,3 +112,25 @@ export function mutantRoar(){
   voice('sawtooth',105,41,1.5,.26)
   voice('noise',560,125,1.55,.57)
 }
+
+// Share the game's audio clock so pointer unlock and mobile pause suspend speech.
+export function narrate(wave){
+  const context=ctx
+  let source, stopped=false
+  const start=context?.currentTime
+  if(context)fetch(`/narration/wave-${wave}.mp3`)
+    .then(response=>response.arrayBuffer())
+    .then(bytes=>context.decodeAudioData(bytes))
+    .then(buffer=>{
+      const offset=context.currentTime-start
+      if(stopped || offset>=buffer.duration)return
+      source=context.createBufferSource()
+      source.buffer=buffer
+      source.connect(master)
+      source.start(0,offset)
+    }).catch(error=>console.warn('Narration unavailable',error))
+  return ()=>{
+    stopped=true
+    source?.stop()
+  }
+}
